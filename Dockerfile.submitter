@@ -1,0 +1,28 @@
+# stage 1: đã có sẵn Storm
+FROM storm:2.8.2 AS stormbase
+
+# stage 2: submitter
+FROM python:3.11-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends default-jre-headless curl netcat-openbsd ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY --from=stormbase /apache-storm /apache-storm
+ENV PATH="/apache-storm/bin:${PATH}"
+
+# lein + deps
+RUN curl -sL https://raw.githubusercontent.com/technomancy/leiningen/stable/bin/lein -o /usr/local/bin/lein \
+ && chmod +x /usr/local/bin/lein \
+ && lein
+
+WORKDIR /app
+COPY requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip install --no-cache-dir streamparse clickhouse-driver==0.2.7 clickhouse-connect==0.7.19
+COPY . /app
+
+RUN printf '#!/usr/bin/env sh\nset -e\nuntil nc -z $STORM_NIMBUS 6627; do echo "waiting nimbus..."; sleep 2; done\nexec "$@"\n' > /usr/local/bin/wait-nimbus \
+ && chmod +x /usr/local/bin/wait-nimbus
+
+ENV STORM_NIMBUS=nimbus
+CMD ["bash"]

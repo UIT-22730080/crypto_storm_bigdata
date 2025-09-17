@@ -1,0 +1,22 @@
+{
+  "serializer": "json",
+  "topology_specs": "topologies/",
+  "virtualenv_specs": "virtualenvs/",
+  "envs": {
+    "docker": {
+      "user": "root",
+      "nimbus": "nimbus",
+      "workers": ["supervisor"],
+      "use_ssh_for_nimbus": false,
+      "use_virtualenv": false,
+      "virtualenv_python": "python3",
+      "log": {
+        "path": "/var/log/storm/streamparse",
+        "max_bytes": 1073741824,
+        "backup_count": 10,
+        "level": "info",
+        "file": "streamparse.log"
+      }
+    }
+  }
+}

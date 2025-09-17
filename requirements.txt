@@ -1,0 +1,5 @@
+streamparse==5.0.1
+websockets==12.0
+websocket-client
+clickhouse-driver==0.2.7
+clickhouse-connect==0.7.19

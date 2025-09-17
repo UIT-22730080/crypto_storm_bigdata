@@ -1,0 +1,84 @@
+services:
+  zookeeper:
+    image: zookeeper:3.9
+    container_name: zk
+    ports:
+      - "2181:2181"
+    restart: unless-stopped
+
+  nimbus:
+    image: storm:2.8.2
+    container_name: storm-nimbus
+    command: ["storm", "nimbus"]
+    volumes:
+      - ./docker/storm.yaml:/conf/storm.yaml
+    depends_on:
+      - zookeeper
+    restart: unless-stopped
+
+  supervisor:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    command: ["storm", "supervisor"]
+    environment:
+      - PYTHONPATH=/app/src
+      - CH_HOST=clickhouse
+      - CH_PORT=9000
+      - CH_DB=crypto
+      - CH_USER=storm
+      - CH_PASS=storm123
+    volumes:
+      - ./docker/storm.yaml:/conf/storm.yaml
+      - ./:/app
+    depends_on: [zookeeper, nimbus, clickhouse]
+    restart: unless-stopped
+    
+
+  ui:
+    image: storm:2.8.2
+    container_name: storm-ui
+    command: ["storm", "ui"]
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./docker/storm.yaml:/conf/storm.yaml
+    depends_on:
+      - nimbus
+    restart: unless-stopped
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    container_name: crypto-clickhouse
+    ports:
+      - "8123:8123"  # HTTP interface
+      - "9000:9000"  # Native interface
+    environment:
+      - CLICKHOUSE_DB=crypto
+      - CLICKHOUSE_USER=storm
+      - CLICKHOUSE_PASSWORD=storm123
+      - CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./docker/clickhouse/init.sql:/docker-entrypoint-initdb.d/init.sql
+    restart: unless-stopped
+
+  submitter:
+    build:
+      context: .
+      dockerfile: Dockerfile.submitter
+    container_name: storm-submit
+    environment:
+      - STORM_NIMBUS=nimbus
+    depends_on:
+      - nimbus
+      - supervisor
+      - clickhouse
+    volumes:
+      - ./:/app
+    # chỉ chạy khi bạn gọi 'docker compose run'
+    entrypoint: ["wait-nimbus"]
+
+volumes:
+  clickhouse_data:
+
